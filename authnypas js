@@ -1,0 +1,170 @@
+// ==UserScript==
+// @name         Aincrad Key - Direct Bypass (Ads Hidden, Redirect Works)
+// @namespace    http://tampermonkey.net/
+// @version      1.0
+// @description  শুধু এড সরায় + পপআপ ব্লক করে। সাইটের ৩০সেকেন্ড টাইমার ও রিডিরেক্ট স্বাভাবিক রাখে।
+// @author       Pentest Tool
+// @match        https://aincradmods.com/getkey*
+// @match        https://aincrad.decryptvpn.xyz/*
+// @match        https://encurtarapido.com/*
+// @match        https://precisosaberinvestir.com.br/*
+// @grant        none
+// @run-at       document-start
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    console.log('[Aincrad Bypass] শুরু হচ্ছে —', location.hostname);
+
+    // ==========================================
+    // 1. শুধু পপআপ ব্লক (window.open)
+    // ==========================================
+    // location.href / location.replace / location.assign ব্লক করছি না
+    const origOpen = window.open;
+    window.open = function() {
+        console.log('[Aincrad Bypass] পপআপ ব্লক');
+        return null;
+    };
+
+    // ==========================================
+    // 2. এড এলিমেন্ট সরানো — শুধু ভিজুয়াল
+    // ==========================================
+    function cleanAds() {
+        const selectors = [
+            'div[id*="ad"]', 'div[class*="ad"]',
+            'div[id*="ads"]', 'div[class*="ads"]',
+            'div[id*="banner"]', 'div[class*="banner"]',
+            'div[id*="popup"]', 'div[class*="popup"]',
+            'div[id*="overlay"]', 'div[class*="overlay"]',
+            'div[id*="interstitial"]', 'div[class*="interstitial"]',
+            'div[id*="Publicidade"]', 'div[class*="Publicidade"]',
+            '.adblock-wall', '.adblock-detected', '.anti-adblock',
+            '#adblock-modal', '.adblock-modal',
+            'div[style*="position: fixed"][style*="z-index"]',
+            'iframe[src*="doubleclick"]', 'iframe[src*="googlead"]',
+            'iframe[src*="adservice"]', 'iframe[src*="popads"]',
+            'div[class*="Publicidade"]'
+        ];
+
+        selectors.forEach(sel => {
+            document.querySelectorAll(sel).forEach(el => {
+                if (el.parentNode) el.remove();
+            });
+        });
+
+        // "Publicidade" টেক্সট
+        document.querySelectorAll('p, div, span').forEach(el => {
+            if (el.children.length === 0 && el.textContent.trim() === 'Publicidade') {
+                el.remove();
+            }
+        });
+    }
+
+    // ==========================================
+    // 3. কন্টিনিউ বাটন অটো ক্লিক
+    // ==========================================
+    function autoClickContinue() {
+        const keywords = ['continue', 'proceed', 'next', 'get link', 'obter',
+                          'clique aqui', 'prosseguir', 'gerar', 'liberar',
+                          'obter link', 'claim', 'submit', 'ir para o link',
+                          'get key', 'acessar', 'entrar'];
+
+        document.querySelectorAll('button, a, input[type="submit"], [role="button"], .btn, .button, [onclick]').forEach(el => {
+            if (el.offsetParent === null) return;
+            const text = (el.innerText || el.textContent || el.value || '').toLowerCase().trim();
+            const id = (el.id || '').toLowerCase();
+            const cls = (el.className || '').toLowerCase();
+
+            if (keywords.some(k => text.includes(k) || id.includes(k) || cls.includes(k))) {
+                console.log('[Aincrad Bypass] বাটন ক্লিক:', text.slice(0, 40));
+                el.click();
+            }
+        });
+    }
+
+    // ==========================================
+    // 4. স্ট্যাটাস ইন্ডিকেটর (নিচে বামে)
+    // ==========================================
+    function showStatus() {
+        if (document.getElementById('ac-bypass-status')) return;
+
+        const style = document.createElement('style');
+        style.textContent = `
+            #ac-bypass-status {
+                position: fixed; bottom: 10px; left: 10px; z-index: 999999;
+                background: #0d0d1a; color: #00ff88; padding: 10px 18px;
+                border-radius: 10px; font-family: monospace; font-size: 13px;
+                border: 1px solid #00ff88; box-shadow: 0 0 20px rgba(0,255,136,0.2);
+                pointer-events: none; user-select: none;
+            }
+            #ac-bypass-status .dot {
+                display: inline-block; width: 8px; height: 8px;
+                background: #00ff88; border-radius: 50%;
+                margin-right: 8px; animation: pulse 1.5s infinite;
+            }
+            @keyframes pulse {
+                0%, 100% { opacity: 1; }
+                50% { opacity: 0.3; }
+            }
+        `;
+        document.head.appendChild(style);
+
+        const div = document.createElement('div');
+        div.id = 'ac-bypass-status';
+        div.innerHTML = '<span class="dot"></span>⏳ এড বাইপাস চলছে... ৩০ সেকেন্ড অপেক্ষা করুন';
+        document.body.appendChild(div);
+
+        // প্রতি সেকেন্ডে আপডেট
+        let sec = 30;
+        const timer = setInterval(() => {
+            sec--;
+            if (sec > 0) {
+                div.innerHTML = `<span class="dot"></span>⏳ ${sec} সেকেন্ড... রিডিরেক্ট হবে`;
+            } else if (sec === 0) {
+                div.innerHTML = '<span class="dot"></span>✅ রিডিরেক্ট হচ্ছে...';
+            }
+        }, 1000);
+
+        // ৩৫ সেকেন্ড পর সরিয়ে দেব
+        setTimeout(() => {
+            clearInterval(timer);
+            if (div.parentNode) {
+                div.innerHTML = '✅ বাইপাস সম্পন্ন!';
+                setTimeout(() => div.remove(), 3000);
+            }
+        }, 40000);
+    }
+
+    // ==========================================
+    // 5. শুরু করুন
+    // ==========================================
+    function init() {
+        cleanAds();
+        autoClickContinue();
+        showStatus();
+
+        // মিউটেশন অবজারভার — নতুন এড এলে সরাবে
+        if (document.body) {
+            const obs = new MutationObserver(() => {
+                cleanAds();
+                autoClickContinue();
+            });
+            obs.observe(document.body, { childList: true, subtree: true });
+        }
+
+        // প্রতি ২ সেকেন্ডে চেক
+        setInterval(() => {
+            cleanAds();
+            autoClickContinue();
+        }, 2000);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+
+    console.log('[Aincrad Bypass] ✅ সক্রিয় — এড সরানো হচ্ছে, রিডিরেক্ট ব্লক করা হচ্ছে না');
+})();
